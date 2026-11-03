@@ -26,6 +26,8 @@
 #include "driver/rmt_tx.h"       // For the RMT API
 #include "driver/gpio.h"         // For GPIO_IS_VALID... and others
 #include "esp_private/esp_clk.h" // To read the CPU frequency
+#include "driver/gpio.h"         // for gpio_od_enable()/disable()
+#include "esp_idf_version.h"     // for conditional compilation
 
 #define LOG_TAG "LEDStrip"
 
@@ -121,12 +123,22 @@ public:
             .mem_block_symbols = 64, // Note: must be even
             .trans_queue_depth = 1,
             .intr_priority = 0,
+        // Note: respect field order
+#if ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(6, 0, 0)
             .flags{
                 .invert_out = 0,
                 .with_dma = (useDMA) ? 1 : 0,
                 .io_loop_back = 0,
                 .io_od_mode = (openDrain) ? 1 : 0,
-                .allow_pd = 0}};
+                .allow_pd = 0,
+            }};
+#else
+            .flags{
+                .invert_out = 0,
+                .with_dma = (useDMA) ? 1 : 0,
+                .allow_pd = 0,
+            }
+#endif // ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(6, 0, 0)
         esp_err_t err = rmt_new_tx_channel(&tx_config, &rmtHandle);
         // Check if there is no DMA support and fall back
         if (useDMA && (err == ESP_ERR_NOT_SUPPORTED))
@@ -135,6 +147,12 @@ public:
             err = rmt_new_tx_channel(&tx_config, &rmtHandle);
         }
         ESP_ERROR_CHECK(err);
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+        if (openDrain)
+            ESP_ERROR_CHECK(gpio_od_enable((gpio_num_t)dataPin));
+        else
+            ESP_ERROR_CHECK(gpio_od_disable((gpio_num_t)dataPin));
+#endif
         ESP_ERROR_CHECK(rmt_enable(rmtHandle));
 
         // Configure the byte encoder
@@ -190,7 +208,7 @@ public:
      * @param symbols_free Count of symbols available in the transmit buffer
      * @param symbols Pointer to the transmit buffer
      * @param done Pointer to end of transaction flag
-     * @param arg Pointer to the LEDMatrix::Implementation instance
+     * @param arg Pointer to the LEDStrip::Implementation instance
      * @return size_t Symbols written
      */
     static size_t pixels_rmt_encoder(
@@ -212,7 +230,7 @@ public:
         else
         {
             LEDStrip::Implementation *instance =
-                static_cast<LEDMatrix::Implementation *>(arg);
+                static_cast<LEDStrip::Implementation *>(arg);
             const Pixel *pixel_ptr = static_cast<const Pixel *>(data);
             size_t previous_symbols_written = symbols_written;
             size_t pixelIndex = (symbols_written / symbols_per_pixel);
@@ -296,7 +314,7 @@ public:
      * @param symbols_free Count of symbols available in the transmit buffer
      * @param symbols Pointer to the transmit buffer
      * @param done Pointer to end of transaction flag
-     * @param arg Pointer to the LEDMatrix::Implementation instance
+     * @param arg Pointer to the LEDStrip::Implementation instance
      * @return size_t Symbols written
      */
     static size_t shutdown_rmt_encoder(
@@ -481,7 +499,7 @@ LEDStrip::LEDStrip(
     bool openDrain,
     bool useDMA,
     PixelDriver pixelDriver) : RgbLedController(),
-                     _impl{::std::make_unique<Implementation>()}
+                               _impl{::std::make_unique<Implementation>()}
 {
     _impl->initialize(params,
                       dataPin,

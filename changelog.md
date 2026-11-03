@@ -1,5 +1,9 @@
 # Change log and release notes
 
+## 2.2.2
+
+- Adapt to changes in ESP-IDF version 6.
+
 ## 2.2.1
 
 - Fix compiler error.

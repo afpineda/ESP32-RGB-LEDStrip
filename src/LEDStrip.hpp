@@ -151,6 +151,7 @@ public:
     PixelMatrix pixelMatrix(const Pixel &color = 0) const noexcept;
 };
 
+/// @brief Alias to LEDStrip for better semantics
 typedef LEDStrip LEDMatrix;
 
 //------------------------------------------------------------------------------
