@@ -137,7 +137,7 @@ public:
                 .invert_out = 0,
                 .with_dma = (useDMA) ? 1 : 0,
                 .allow_pd = 0,
-            }
+            }};
 #endif // ESP_IDF_VERSION < ESP_IDF_VERSION_VAL(6, 0, 0)
         esp_err_t err = rmt_new_tx_channel(&tx_config, &rmtHandle);
         // Check if there is no DMA support and fall back
